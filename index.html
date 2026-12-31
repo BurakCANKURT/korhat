@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Korhat</title><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#14110f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="uyg.json"><link rel="apple-touch-icon" href="k.png"><link rel="icon" href="k.png">
+<style>html,body{height:100%;margin:0}body{background:#14110f;color:#e8dcc6;font:17px/1.45 system-ui,sans-serif;display:grid;place-items:center;padding:20px;box-sizing:border-box}main{width:100%;max-width:340px;display:grid;gap:14px}h1{margin:0;font-size:34px}p{margin:0}label{display:grid;gap:6px}input,button{font:inherit;padding:13px 14px;border-radius:6px;border:1px solid #57493a;box-sizing:border-box;width:100%}input{background:#231d18;color:inherit;letter-spacing:.06em}button{background:#ff7a2f;color:#1a0f07;border:0;font-weight:700}button:disabled{opacity:.55}input:focus-visible,button:focus-visible{outline:3px solid #ffd08a;outline-offset:2px}#d{min-height:1.45em;color:#ffb27a}</style></head>
+<body><main><h1>Korhat</h1><form id="f" style="display:grid;gap:14px"><label>Parola<input id="p" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><button id="b">Gir</button></form><p id="d" role="status"></p></main>
+<script>
+const $ = i => document.getElementById(i), de = t => $('d').textContent = t;
+const vt = () => new Promise((r, h) => { const q = indexedDB.open('korhat-kilit', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => r(q.result); q.onerror = () => h(q.error); });
+const yaz = async (k, v) => { const d = await vt(); await new Promise((r, h) => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, k); t.oncomplete = r; t.onerror = () => h(t.error); }); d.close(); };
+const oku = async k => { const d = await vt(); const v = await new Promise((r, h) => { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => r(q.result); q.onerror = () => h(q.error); }); d.close(); return v; };
+const coz = async (k, b) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12));
+async function ac() { // hizmet çalışanı hazır olunca aynı adres oyunu açar
+  await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; const n = +(sessionStorage.getItem('n') || 0); if (n > 3) { sessionStorage.removeItem('n'); throw new Error('sw'); } sessionStorage.setItem('n', n + 1); location.reload();
+}
+async function getir() { const c = await (await fetch('d/ayar.json', { cache: 'no-store' })).json(), m = await (await fetch('d/liste.bin', { cache: 'no-store' })).arrayBuffer(); return [c, m]; }
+(async () => {
+  if (!('serviceWorker' in navigator) || !window.crypto?.subtle || !window.indexedDB || !window.DecompressionStream) { $('f').hidden = true; $('f').style.display = 'none'; return de('Bu tarayıcı oyunu açamıyor. iPhone’da iOS 16.4 ya da üstüyle Safari’den, gizli sekme kullanmadan aç.'); }
+  try { const k = await oku('anahtar'); if (k) { de('Açılıyor…'); const [, m] = await getir(); await coz(k, m); return ac(); } } catch (e) { de(''); }
+})();
+$('f').onsubmit = async e => { e.preventDefault(); $('b').disabled = true; de('Parola denetleniyor…'); try {
+  const p = $('p').value.toLowerCase().replace(/[^a-z0-9]/g, ''), [c, m] = await getir(), h = await crypto.subtle.importKey('raw', new TextEncoder().encode(p), 'PBKDF2', false, ['deriveKey']);
+  const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(atob(c.tuz), x => x.charCodeAt(0)), iterations: c.tur }, h, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try { await coz(k, m); } catch { de('Parola yanlış.'); $('b').disabled = false; return; }
+  await yaz('anahtar', k); de('Açılıyor…'); sessionStorage.removeItem('n'); await ac(); } catch (x) { console.warn(x); de('Açılamadı. İnternetini kontrol edip yeniden dene. Gizli sekmede çalışmaz.'); $('b').disabled = false; } };
+</script></body></html>
